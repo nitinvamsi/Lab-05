@@ -1,85 +1,71 @@
-const path = require('path')
 const Products = require('./products')
-const autoCatch = require('./lib/auto-catch')
+const Orders = require('./orders')
+const { Product } = require('./db')
 
-/**
- * Handle the root route
- * @param {object} req
- * @param {object} res
-*/
-function handleRoot(req, res) {
-  res.sendFile(path.join(__dirname, '/index.html'));
-}
+// ---------------- PRODUCTS ----------------
 
-/**
- * List all products
- * @param {object} req
- * @param {object} res
- */
-async function listProducts(req, res) {
-  // Extract the limit and offset query parameters
-  const { offset = 0, limit = 25, tag } = req.query
-  // Pass the limit and offset to the Products service
-  res.json(await Products.list({
-    offset: Number(offset),
-    limit: Number(limit),
-    tag
-  }))
-}
-
-
-/**
- * Get a single product
- * @param {object} req
- * @param {object} res
- */
-async function getProduct(req, res, next) {
-  const { id } = req.params
-
-  const product = await Products.get(id)
-  if (!product) {
-    return next()
+exports.createProduct = async (req, res) => {
+  try {
+    const data = await Products.create(req.body)
+    res.json(data)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
   }
-
-  return res.json(product)
 }
 
-/**
- * Create a product
- * @param {object} req 
- * @param {object} res 
- */
-async function createProduct(req, res) {
-  console.log('request body:', req.body)
-  res.json(req.body)
+exports.listProducts = async (req, res) => {
+  const data = await Products.list()
+  res.json(data)
 }
 
-/**
- * Edit a product
- * @param {object} req
- * @param {object} res
- * @param {function} next
- */
-async function editProduct(req, res, next) {
-  console.log(req.body)
-  res.json(req.body)
+exports.getProduct = async (req, res) => {
+  const data = await Products.get(req.params.id)
+  res.json(data)
 }
 
-/**
- * Delete a product
- * @param {*} req 
- * @param {*} res 
- * @param {*} next 
- */
-async function deleteProduct(req, res, next) {
-  res.json({ success: true })
+exports.editProduct = async (req, res) => {
+  const data = await Products.edit(req.params.id, req.body)
+  res.json(data)
 }
 
-module.exports = autoCatch({
-  handleRoot,
-  listProducts,
-  getProduct,
-  createProduct,
-  editProduct,
-  deleteProduct
-});
+exports.deleteProduct = async (req, res) => {
+  await Products.destroy(req.params.id)
+  res.json({ message: 'Deleted' })
+}
+
+// ---------------- ORDERS ----------------
+
+exports.createOrder = async (req, res) => {
+  try {
+    const { buyerEmail, products } = req.body
+
+    const foundProducts = await Product.find({
+      _id: { $in: products }
+    })
+
+    const order = await Orders.create({
+      buyerEmail,
+      products: foundProducts,
+      status: 'CREATED'
+    })
+
+    res.json(order)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+}
+
+exports.listOrders = async (req, res) => {
+  const data = await Orders.list()
+  res.json(data)
+}
+
+exports.editOrder = async (req, res) => {
+  const data = await Orders.edit(req.params.id, req.body)
+  res.json(data)
+}
+
+exports.deleteOrder = async (req, res) => {
+  await Orders.destroy(req.params.id)
+  res.json({ message: 'Deleted' })
+}
